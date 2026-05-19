@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KOL & Sales Dashboard - Google Sheets</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #fff;
+        }
+        
+        .container { max-width: 1600px; margin: 0 auto; }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 20px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 20px;
+        }
+        
+        .header h1 {
+            font-size: 2rem;
+            background: linear-gradient(90deg, #ff6b6b, #feca57, #48dbfb, #ff9ff3);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 5px;
+        }
+        
+        .header p { color: #888; font-size: 0.95rem; }
+        
+        /* Connection Status */
+        .connection-status {
+            display: inline-block;
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            margin-top: 10px;
+        }
+        
+        .connection-status.connected { background: rgba(0, 184, 148, 0.2); color: #00b894; }
+        .connection-status.disconnected { background: rgba(255, 107, 107, 0.2); color: #ff6b6b; }
+        .connection-status.loading { background: rgba(254, 202, 87, 0.2); color: #feca57; }
+        
+        /* Selector */
+        .selector-box {
+            background: rgba(255,255,255,0.08);
+            border-radius: 15px;
+            padding: 15px 20px;
+            margin-bottom: 20px;
+        }
+        
+        .selector-row { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        
+        .selector-item { display: flex; flex-direction: column; gap: 5px; }
+        
+        .selector-item label {
+            font-size: 0.75rem;
+            color: #888;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        
+        .selector-item select {
+            padding: 10px 18px;
+            background: rgba(0,0,0,0.3);
+            border: 2px solid rgba(255,255,255,0.15);
+            border-radius: 10px;
+            color: #fff;
+            font-size: 0.95rem;
+            min-width: 200px;
+            cursor: pointer;
+        }
+        
+        .selector-item select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .current-view {
+            margin-left: auto;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .tab {
+            padding: 10px 22px;
+            background: rgba(255,255,255,0.08);
+            border: none;
+            border-radius: 18px;
+            color: #aaa;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        
+        .tab:hover { background: rgba(255,255,255,0.15); color: #fff; }
+        .tab.active { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; }
+        
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        /* Cards */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+            border-left: 3px solid;
+            transition: transform 0.3s;
+        }
+        
+        .stat-card:hover { transform: translateY(-3px); }
+        
+        .stat-card .icon { font-size: 1.6rem; margin-bottom: 5px; }
+        .stat-card .num { font-size: 2rem; font-weight: bold; margin: 5px 0; }
+        .stat-card .txt { font-size: 0.7rem; color: #888; }
+        
+        .stat-card.instagram { border-left-color: #E1306C; }
+        .stat-card.facebook { border-left-color: #4267B2; }
+        .stat-card.xhs { border-left-color: #FF2442; }
+        .stat-card.tiktok { border-left-color: #69C9D0; }
+        .stat-card.sales { border-left-color: #00b894; }
+        .stat-card.revenue { border-left-color: #feca57; }
+        
+        /* Stats Row */
+        .stats-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+        
+        .mini-stat {
+            background: rgba(255,255,255,0.05);
+            padding: 10px 18px;
+            border-radius: 10px;
+        }
+        
+        .mini-stat .val { font-size: 1.5rem; font-weight: bold; color: #feca57; }
+        .mini-stat .lbl { font-size: 0.7rem; color: #666; }
+        
+        /* Impact Card */
+        .impact-box {
+            background: linear-gradient(135deg, rgba(0,184,148,0.15), rgba(0,206,201,0.15));
+            border: 1px solid rgba(0,184,148,0.3);
+            border-radius: 15px;
+            padding: 18px;
+            margin-bottom: 20px;
+        }
+        
+        .impact-box h4 { color: #00b894; margin-bottom: 12px; font-size: 0.95rem; }
+        
+        .impact-items { display: flex; gap: 20px; flex-wrap: wrap; }
+        
+        .impact-item { text-align: center; }
+        .impact-item .val { font-size: 1.3rem; font-weight: bold; }
+        .impact-item .lbl { font-size: 0.7rem; color: #888; }
+        .impact-item.up .val { color: #00b894; }
+        .impact-item.down .val { color: #ff6b6b; }
+        
+        /* Forms */
+        .form-box {
+            background: rgba(255,255,255,0.05);
+            border-radius: 18px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .form-box h3 { color: #feca57; margin-bottom: 15px; font-size: 1.1rem; }
+        
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 12px;
+        }
+        
+        .field { margin-bottom: 8px; }
+        .field label { display: block; margin-bottom: 5px; color: #888; font-size: 0.8rem; }
+        
+        .field input, .field select, .field textarea {
+            width: 100%;
+            padding: 9px 11px;
+            background: rgba(0,0,0,0.25);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 9px;
+            color: #fff;
+            font-size: 0.9rem;
+        }
+        
+        .field input:focus, .field select:focus, .field textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .field textarea { min-height: 60px; resize: vertical; }
+        
+        .btn-save {
+            background: linear-gradient(135deg, #00b894 0%, #00cec9 100%);
+            border: none;
+            color: white;
+            padding: 11px 26px;
+            border-radius: 18px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-top: 12px;
+            transition: all 0.3s;
+        }
+        
+        .btn-save:hover { transform: scale(1.05); box-shadow: 0 6px 20px rgba(0,184,148,0.4); }
+        .btn-save:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+        
+        /* Tables */
+        .table-box {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        
+        .data-table { width: 100%; border-collapse: collapse; }
+        
+        .data-table th {
+            text-align: left;
+            padding: 10px 12px;
+            background: rgba(0,0,0,0.3);
+            color: #feca57;
+            font-size: 0.8rem;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+        
+        .data-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 0.85rem;
+        }
+        
+        .data-table tr:hover { background: rgba(255,255,255,0.05); }
+        
+        .tag {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .tag.instagram { background: #E1306C; }
+        .tag.facebook { background: #4267B2; }
+        .tag.xhs { background: #FF2442; }
+        .tag.tiktok { background: #69C9D0; color: #000; }
+        
+        .btn-icon {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 3px 6px;
+            opacity: 0.6;
+            transition: all 0.3s;
+        }
+        
+        .btn-icon:hover { opacity: 1; transform: scale(1.2); }
+        
+        /* Analytics */
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+            gap: 15px;
+        }
+        
+        .chart-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 18px;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        
+        .chart-card.wide { grid-column: 1 / -1; }
+        .chart-card h4 { color: #feca57; margin-bottom: 12px; font-size: 0.95rem; }
+        
+        .top-list { list-style: none; }
+        
+        .top-list li {
+            padding: 8px 10px;
+            margin: 5px 0;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+        }
+        
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+        }
+        
+        .modal.active { display: flex; }
+        
+        .modal-box {
+            background: #1a1a2e;
+            border-radius: 18px;
+            padding: 22px;
+            max-width: 520px;
+            width: 100%;
+            max-height: 85vh;
+            overflow-y: auto;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .modal-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+        
+        .modal-head h2 { color: #feca57; font-size: 1.2rem; }
+        
+        .btn-x {
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 1.4rem;
+            cursor: pointer;
+            opacity: 0.7;
+        }
+        
+        .btn-x:hover { opacity: 1; }
+        
+        /* Buttons */
+        .btn-export {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 13px 26px;
+            border-radius: 22px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            box-shadow: 0 6px 20px rgba(102,126,234,0.4);
+            z-index: 100;
+            transition: all 0.3s;
+        }
+        
+        .btn-export:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 30px rgba(102,126,234,0.5);
+        }
+        
+        .empty-msg { text-align: center; padding: 30px; color: #666; }
+        
+        @media (max-width: 768px) {
+            .header h1 { font-size: 1.5rem; }
+            .selector-row, .analytics-grid { flex-direction: column; }
+            .selector-item select { min-width: 100%; }
+            .current-view { margin-left: 0; margin-top: 10px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📱 KOL & Sales Dashboard</h1>
+            <p>Real-time collaboration with Google Sheets</p>
+            <span class="connection-status loading" id="connectionStatus">⏳ Connecting...</span>
+        </div>
+
+        <div class="selector-box">
+            <div class="selector-row">
+                <div class="selector-item">
+                    <label>Brand</label>
+                    <select id="selectBrand" onchange="onBrandChange()">
+                        <option value="all">All Brands</option>
+                    </select>
+                </div>
+                <div class="selector-item">
+                    <label>Outlet</label>
+                    <select id="selectOutlet" onchange="onOutletChange()">
+                        <option value="all">All Outlets</option>
+                    </select>
+                </div>
+                <div class="current-view" id="currentView">📊 All Brands - All Outlets</div>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('dashboard')">📊 Dashboard</button>
+            <button class="tab" onclick="switchTab('add')">➕ Add Post</button>
+            <button class="tab" onclick="switchTab('sales')">💰 Log Sales</button>
+            <button class="tab" onclick="switchTab('analytics')">📈 Analytics</button>
+            <button class="tab" onclick="switchTab('records')">📋 Records</button>
+        </div>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboard-tab" class="tab-content active">
+            <div class="summary-grid" id="summaryGrid"></div>
+            <div class="stats-row" id="statsRow"></div>
+            <div class="impact-box" id="impactBox"></div>
+            <div id="outletsBox"></div>
+        </div>
+
+        <!-- Add Post Tab -->
+        <div id="add-tab" class="tab-content">
+            <div class="form-box">
+                <h3>📝 Add New KOL Post</h3>
+                <div class="form-grid">
+                    <div class="field">
+                        <label>Brand *</label>
+                        <select id="formBrand" onchange="updateFormOutlet()">
+                            <option value="">Select Brand</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Outlet *</label>
+                        <select id="formOutlet">
+                            <option value="">Select Outlet</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Platform *</label>
+                        <select id="formPlatform">
+                            <option value="">Select Platform</option>
+                            <option value="instagram">📸 Instagram</option>
+                            <option value="facebook">👥 Facebook</option>
+                            <option value="xhs">📕 Xiao Hong Shu</option>
+                            <option value="tiktok">🎵 TikTok</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>KOL Name *</label>
+                        <input type="text" id="formKolName" placeholder="@username">
+                    </div>
+                    <div class="field">
+                        <label>KOL Handle/URL</label>
+                        <input type="text" id="formKolHandle" placeholder="Profile link">
+                    </div>
+                    <div class="field">
+                        <label>Post Date *</label>
+                        <input type="date" id="formDate">
+                    </div>
+                    <div class="field">
+                        <label>Post Type</label>
+                        <select id="formPostType">
+                            <option value="post">Post/Photo</option>
+                            <option value="story">Story</option>
+                            <option value="reel">Reel/Video</option>
+                            <option value="review">Review</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Engagement</label>
+                        <input type="number" id="formEngagement" placeholder="Likes + Comments">
+                    </div>
+                </div>
+                <div class="field">
+                    <label>Notes</label>
+                    <textarea id="formNotes" placeholder="Additional notes..."></textarea>
+                </div>
+                <button class="btn-save" id="btnAddPost" onclick="addPost()">➕ Add Post</button>
+            </div>
+        </div>
+
+        <!-- Log Sales Tab -->
+        <div id="sales-tab" class="tab-content">
+            <div class="form-box">
+                <h3>💰 Log Daily Sales</h3>
+                <div class="form-grid">
+                    <div class="field">
+                        <label>Brand *</label>
+                        <select id="salesBrand" onchange="updateSalesOutlet()">
+                            <option value="">Select Brand</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Outlet *</label>
+                        <select id="salesOutlet">
+                            <option value="">Select Outlet</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Date *</label>
+                        <input type="date" id="salesDate">
+                    </div>
+                    <div class="field">
+                        <label>Sales (RM) *</label>
+                        <input type="number" id="salesAmount" placeholder="e.g., 15000">
+                    </div>
+                    <div class="field">
+                        <label>Covers/Customers</label>
+                        <input type="number" id="salesCovers" placeholder="Number">
+                    </div>
+                </div>
+                <div class="field">
+                    <label>Notes</label>
+                    <textarea id="salesNotes" placeholder="Special events, promotions..."></textarea>
+                </div>
+                <button class="btn-save" id="btnAddSales" onclick="addSales()">💰 Log Sales</button>
+            </div>
+
+            <div class="form-box" style="margin-top: 15px;">
+                <h3>📋 Recent Sales Entries</h3>
+                <div id="recentSalesBox"></div>
+            </div>
+        </div>
+
+        <!-- Analytics Tab -->
+        <div id="analytics-tab" class="tab-content">
+            <div class="stats-row" id="analyticsStats"></div>
+            <div class="analytics-grid">
+                <div class="chart-card wide">
+                    <h4>📊 KOL Posts vs Sales Impact</h4>
+                    <canvas id="correlationChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h4>📱 Posts by Platform</h4>
+                    <canvas id="platformChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h4>💰 Sales Trend</h4>
+                    <canvas id="salesTrendChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h4>🏪 Posts by Brand</h4>
+                    <canvas id="brandChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h4>🏆 Top KOLs</h4>
+                    <ul class="top-list" id="topKolList"></ul>
+                </div>
+                <div class="chart-card">
+                    <h4>📈 Top Outlets</h4>
+                    <ul class="top-list" id="topOutletsList"></ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Records Tab -->
+        <div id="records-tab" class="tab-content">
+            <div style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
+                <input type="text" id="searchKol" placeholder="🔍 Search..." onkeyup="filterRecords()" style="padding: 7px 12px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); border-radius: 18px; color: #fff;">
+                <select id="filterType" onchange="filterRecords()" style="padding: 7px 12px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); border-radius: 18px; color: #fff;">
+                    <option value="all">All Records</option>
+                    <option value="post">Posts Only</option>
+                    <option value="sales">Sales Only</option>
+                </select>
+                <input type="date" id="filterFrom" onchange="filterRecords()" style="padding: 7px 12px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); border-radius: 18px; color: #fff;">
+                <input type="date" id="filterTo" onchange="filterRecords()" style="padding: 7px 12px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.15); border-radius: 18px; color: #fff;">
+            </div>
+            <div class="table-box" id="recordsBox"></div>
+        </div>
+
+        <button class="btn-export" onclick="exportData()">📊 Export CSV</button>
+    </div>
+
+    <!-- Edit Post Modal -->
+    <div class="modal" id="editPostModal">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h2>✏️ Edit Post</h2>
+                <button class="btn-x" onclick="closeModal('editPostModal')">×</button>
+            </div>
+            <input type="hidden" id="editPostId">
+            <div class="form-grid">
+                <div class="field">
+                    <label>Brand</label>
+                    <select id="editPostBrand" onchange="updateEditPostOutlet()"></select>
+                </div>
+                <div class="field">
+                    <label>Outlet</label>
+                    <select id="editPostOutlet"></select>
+                </div>
+                <div class="field">
+                    <label>Platform</label>
+                    <select id="editPostPlatform">
+                        <option value="instagram">Instagram</option>
+                        <option value="facebook">Facebook</option>
+                        <option value="xhs">Xiao Hong Shu</option>
+                        <option value="tiktok">TikTok</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>KOL Name</label>
+                    <input type="text" id="editPostKolName">
+                </div>
+                <div class="field">
+                    <label>KOL Handle</label>
+                    <input type="text" id="editPostKolHandle">
+                </div>
+                <div class="field">
+                    <label>Date</label>
+                    <input type="date" id="editPostDate">
+                </div>
+                <div class="field">
+                    <label>Type</label>
+                    <select id="editPostType">
+                        <option value="post">Post/Photo</option>
+                        <option value="story">Story</option>
+                        <option value="reel">Reel/Video</option>
+                        <option value="review">Review</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Engagement</label>
+                    <input type="number" id="editPostEngagement">
+                </div>
+            </div>
+            <div class="field">
+                <label>Notes</label>
+                <textarea id="editPostNotes"></textarea>
+            </div>
+            <button class="btn-save" onclick="savePostEdit()">💾 Save</button>
+        </div>
+    </div>
+
+    <!-- Edit Sales Modal -->
+    <div class="modal" id="editSalesModal">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h2>✏️ Edit Sales</h2>
+                <button class="btn-x" onclick="closeModal('editSalesModal')">×</button>
+            </div>
+            <input type="hidden" id="editSalesId">
+            <div class="form-grid">
+                <div class="field">
+                    <label>Brand</label>
+                    <select id="editSalesBrand" onchange="updateEditSalesOutlet()"></select>
+                </div>
+                <div class="field">
+                    <label>Outlet</label>
+                    <select id="editSalesOutlet"></select>
+                </div>
+                <div class="field">
+                    <label>Date</label>
+                    <input type="date" id="editSalesDate">
+                </div>
+                <div class="field">
+                    <label>Sales (RM)</label>
+                    <input type="number" id="editSalesAmount">
+                </div>
+                <div class="field">
+                    <label>Covers</label>
+                    <input type="number" id="editSalesCovers">
+                </div>
+            </div>
+            <div class="field">
+                <label>Notes</label>
+                <textarea id="editSalesNotes"></textarea>
+            </div>
+            <button class="btn-save" onclick="saveSalesEdit()">💾 Save</button>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // CONFIGURATION - Replace with your Web App URL
+        // ============================================
+        const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbxy8fqz7dB7r9zZwEoe5kwPcq3HwF4Oyc2RCs87hmGqs1DnYuKGJovoAF04hBeBISpN/exec'; // e.g., 'https://script.google.com/macros/s/xxx/exec'
+        
+        // Brand Configuration
+        const BRAND_CONFIG = {
+            "Naughty Babe Dirty Duck": ["Hartamas", "Desa Parkcity", "Pavilion KL", "Pavilion Bukit Jalil"],
+            "Eatalia by Brava": ["Hartamas", "Desa Parkcity"],
+            "Vantador": ["Main"],
+            "Asador V": ["Main"]
+        };
+
+        // State
+        let posts = [];
+        let sales = [];
+        let selectedBrand = 'all';
+        let selectedOutlet = 'all';
+        let charts = {};
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        
+        async function init() {
+            populateSelectors();
+            setDefaultDates();
+            await loadData();
+            updateConnectionStatus('connected');
+        }
+
+        function updateConnectionStatus(status) {
+            const el = document.getElementById('connectionStatus');
+            if (status === 'connected') {
+                el.textContent = '✅ Connected to Google Sheets';
+                el.className = 'connection-status connected';
+            } else if (status === 'disconnected') {
+                el.textContent = '❌ Disconnected - Check URL';
+                el.className = 'connection-status disconnected';
+            } else {
+                el.textContent = '⏳ Connecting...';
+                el.className = 'connection-status loading';
+            }
+        }
+
+        // ============================================
+        // GOOGLE SHEETS API
+        // ============================================
+        
+        async function fetchFromSheets(action, params = {}, data = null) {
+            const url = new URL(WEB_APP_URL);
+            url.searchParams.append('action', action);
+            
+            Object.keys(params).forEach(key => {
+                if (params[key] !== undefined && params[key] !== null && params[key] !== '') {
+                    url.searchParams.append(key, params[key]);
+                }
+            });
+
+            const options = {
+                method: data ? 'POST' : 'GET',
+                headers: { 'Content-Type': 'application/json' }
+            };
+
+            if (data) {
+                options.body = JSON.stringify(data);
+            }
+
+            const response = await fetch(url.toString(), options);
+            const result = await response.json();
+            
+            if (!result.success) {
+                throw new Error(result.error || 'Unknown error');
+            }
+            
+            return result.data;
+        }
+
+        async function loadData() {
+            try {
+                updateConnectionStatus('loading');
+                
+                // Get ALL data from Google Sheets (filtering is done locally)
+                const data = await fetchFromSheets('getAllData', {});
+                
+                // Store ALL data
+                const allPosts = data.posts || [];
+                const allSales = data.sales || [];
+                
+                // Apply local filters based on selected brand/outlet
+                if (selectedBrand === 'all' && selectedOutlet === 'all') {
+                    posts = allPosts;
+                    sales = allSales;
+                } else {
+                    posts = allPosts.filter(p => {
+                        if (selectedBrand !== 'all' && p.brand !== selectedBrand) return false;
+                        if (selectedOutlet !== 'all' && p.outlet !== selectedOutlet) return false;
+                        return true;
+                    });
+                    sales = allSales.filter(s => {
+                        if (selectedBrand !== 'all' && s.brand !== selectedBrand) return false;
+                        if (selectedOutlet !== 'all' && s.outlet !== selectedOutlet) return false;
+                        return true;
+                    });
+                }
+                
+                renderAll();
+            } catch (error) {
+                console.error('Load error:', error);
+                updateConnectionStatus('disconnected');
+                alert('Failed to load data. Check your Web App URL.');
+            }
+        }
+
+        async function addPostToSheets(postData) {
+            return await fetchFromSheets('addPost', {}, postData);
+        }
+
+        async function updatePostInSheets(postData) {
+            return await fetchFromSheets('updatePost', {}, postData);
+        }
+
+        async function deletePostFromSheets(id) {
+            return await fetchFromSheets('deletePost', { id: id });
+        }
+
+        async function addSalesToSheets(salesData) {
+            return await fetchFromSheets('addSales', {}, salesData);
+        }
+
+        async function updateSalesInSheets(salesData) {
+            return await fetchFromSheets('updateSales', {}, salesData);
+        }
+
+        async function deleteSalesFromSheets(id) {
+            return await fetchFromSheets('deleteSales', { id: id });
+        }
+
+        // ============================================
+        // UI FUNCTIONS
+        // ============================================
+        
+        function populateSelectors() {
+            // Brand selectors
+            ['selectBrand', 'formBrand', 'salesBrand', 'editPostBrand', 'editSalesBrand'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                
+                if (id.includes('select')) {
+                    el.innerHTML = '<option value="all">All Brands</option>';
+                } else {
+                    el.innerHTML = '<option value="">Select Brand</option>';
+                }
+                
+                Object.keys(BRAND_CONFIG).forEach(brand => {
+                    el.innerHTML += `<option value="${brand}">${brand}</option>`;
+                });
+            });
+
+            updateOutletSelector();
+        }
+
+        function updateOutletSelector() {
+            const outletSelect = document.getElementById('selectOutlet');
+            outletSelect.innerHTML = '<option value="all">All Outlets</option>';
+
+            if (selectedBrand === 'all') {
+                const allOutlets = new Set();
+                Object.values(BRAND_CONFIG).flat().forEach(o => allOutlets.add(o));
+                allOutlets.forEach(outlet => {
+                    outletSelect.innerHTML += `<option value="${outlet}">${outlet}</option>`;
+                });
+            } else {
+                BRAND_CONFIG[selectedBrand].forEach(outlet => {
+                    outletSelect.innerHTML += `<option value="${outlet}">${outlet}</option>`;
+                });
+            }
+        }
+
+        function updateFormOutlet() {
+            const brand = document.getElementById('formBrand').value;
+            const outletSelect = document.getElementById('formOutlet');
+            outletSelect.innerHTML = '<option value="">Select Outlet</option>';
+            if (brand && BRAND_CONFIG[brand]) {
+                BRAND_CONFIG[brand].forEach(outlet => {
+                    outletSelect.innerHTML += `<option value="${outlet}">${outlet}</option>`;
+                });
+            }
+        }
+
+        function updateSalesOutlet() {
+            const brand = document.getElementById('salesBrand').value;
+            const outletSelect = document.getElementById('salesOutlet');
+            outletSelect.innerHTML = '<option value="">Select Outlet</option>';
+            if (brand && BRAND_CONFIG[brand]) {
+                BRAND_CONFIG[brand].forEach(outlet => {
+                    outletSelect.innerHTML += `<option value="${outlet}">${outlet}</option>`;
+                });
+            }
+        }
+
+        function updateEditPostOutlet() {
+            const brand = document.getElementById('editPostBrand').value;
+            const outletSelect = document.getElementById('editPostOutlet');
+            outletSelect.innerHTML = '';
+            if (brand && BRAND_CONFIG[brand]) {
+                BRAND_CONFIG[brand].forEach(outlet => {
+                    outletSelect.innerHTML += `<option value="${outlet}">${outlet}</option>`;
+                });
+            }
+        }
+
+        function updateEditSalesOutlet() {
+            const brand = document.getElementById('editSalesBrand').value;
+            const outletSelect = document.getElementById('editSalesOutlet');
+            outletSelect.innerHTML = '';
+            if (brand && BRAND_CONFIG[brand]) {
+                BRAND_CONFIG[brand].forEach(outlet => {
+                    outletSelect.innerHTML += `<option value="${outlet}">${outlet}</option>`;
+                });
+            }
+        }
+
+        function setDefaultDates() {
+            const today = new Date().toISOString().split('T')[0];
+            ['formDate', 'salesDate'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = today;
+            });
+        }
+
+        function onBrandChange() {
+            selectedBrand = document.getElementById('selectBrand').value;
+            selectedOutlet = 'all';
+            updateOutletSelector();
+            updateViewDisplay();
+            loadData();
+        }
+
+        function onOutletChange() {
+            selectedOutlet = document.getElementById('selectOutlet').value;
+            updateViewDisplay();
+            loadData();
+        }
+
+        function updateViewDisplay() {
+            const el = document.getElementById('currentView');
+            const brand = selectedBrand === 'all' ? 'All Brands' : selectedBrand;
+            const outlet = selectedOutlet === 'all' ? 'All Outlets' : selectedOutlet;
+            el.textContent = `📊 ${brand} - ${outlet}`;
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById(`${tab}-tab`).classList.add('active');
+            if (tab === 'analytics') setTimeout(renderCharts, 100);
+        }
+
+        // ============================================
+        // ADD/EDIT OPERATIONS
+        // ============================================
+        
+        async function addPost() {
+            const btn = document.getElementById('btnAddPost');
+            btn.disabled = true;
+            btn.textContent = '⏳ Saving...';
+
+            try {
+                const postData = {
+                    brand: document.getElementById('formBrand').value,
+                    outlet: document.getElementById('formOutlet').value,
+                    platform: document.getElementById('formPlatform').value,
+                    kolName: document.getElementById('formKolName').value.trim(),
+                    kolHandle: document.getElementById('formKolHandle').value.trim(),
+                    date: document.getElementById('formDate').value,
+                    postType: document.getElementById('formPostType').value,
+                    engagement: parseInt(document.getElementById('formEngagement').value) || 0,
+                    notes: document.getElementById('formNotes').value.trim()
+                };
+
+                if (!postData.brand || !postData.outlet || !postData.platform || !postData.kolName || !postData.date) {
+                    throw new Error('Please fill all required fields');
+                }
+
+                await addPostToSheets(postData);
+                await loadData();
+                clearPostForm();
+                alert('✅ Post added!');
+            } catch (error) {
+                alert('Error: ' + error.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '➕ Add Post';
+            }
+        }
+
+        function clearPostForm() {
+            document.getElementById('formBrand').value = '';
+            document.getElementById('formOutlet').innerHTML = '<option value="">Select Outlet</option>';
+            document.getElementById('formPlatform').value = '';
+            document.getElementById('formKolName').value = '';
+            document.getElementById('formKolHandle').value = '';
+            document.getElementById('formPostType').value = 'post';
+            document.getElementById('formEngagement').value = '';
+            document.getElementById('formNotes').value = '';
+            setDefaultDates();
+        }
+
+        async function addSales() {
+            const btn = document.getElementById('btnAddSales');
+            btn.disabled = true;
+            btn.textContent = '⏳ Saving...';
+
+            try {
+                const salesData = {
+                    brand: document.getElementById('salesBrand').value,
+                    outlet: document.getElementById('salesOutlet').value,
+                    date: document.getElementById('salesDate').value,
+                    amount: parseFloat(document.getElementById('salesAmount').value) || 0,
+                    covers: parseInt(document.getElementById('salesCovers').value) || 0,
+                    notes: document.getElementById('salesNotes').value.trim()
+                };
+
+                if (!salesData.brand || !salesData.outlet || !salesData.date || salesData.amount <= 0) {
+                    throw new Error('Please fill all required fields');
+                }
+
+                await addSalesToSheets(salesData);
+                await loadData();
+                clearSalesForm();
+                alert('✅ Sales logged!');
+            } catch (error) {
+                alert('Error: ' + error.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '💰 Log Sales';
+            }
+        }
+
+        function clearSalesForm() {
+            document.getElementById('salesBrand').value = '';
+            document.getElementById('salesOutlet').innerHTML = '<option value="">Select Outlet</option>';
+            document.getElementById('salesAmount').value = '';
+            document.getElementById('salesCovers').value = '';
+            document.getElementById('salesNotes').value = '';
+            setDefaultDates();
+        }
+
+        async function editPost(id) {
+            const post = posts.find(p => p.id == id);
+            if (!post) return;
+
+            document.getElementById('editPostId').value = id;
+            document.getElementById('editPostBrand').value = post.brand;
+            updateEditPostOutlet();
+            document.getElementById('editPostOutlet').value = post.outlet;
+            document.getElementById('editPostPlatform').value = post.platform;
+            document.getElementById('editPostKolName').value = post.kolName;
+            document.getElementById('editPostKolHandle').value = post.kolHandle || '';
+            document.getElementById('editPostDate').value = post.date;
+            document.getElementById('editPostType').value = post.postType;
+            document.getElementById('editPostEngagement').value = post.engagement || '';
+            document.getElementById('editPostNotes').value = post.notes || '';
+
+            document.getElementById('editPostModal').classList.add('active');
+        }
+
+        async function savePostEdit() {
+            const id = document.getElementById('editPostId').value;
+            const postData = {
+                id: id,
+                brand: document.getElementById('editPostBrand').value,
+                outlet: document.getElementById('editPostOutlet').value,
+                platform: document.getElementById('editPostPlatform').value,
+                kolName: document.getElementById('editPostKolName').value.trim(),
+                kolHandle: document.getElementById('editPostKolHandle').value.trim(),
+                date: document.getElementById('editPostDate').value,
+                postType: document.getElementById('editPostType').value,
+                engagement: parseInt(document.getElementById('editPostEngagement').value) || 0,
+                notes: document.getElementById('editPostNotes').value.trim()
+            };
+
+            await updatePostInSheets(postData);
+            await loadData();
+            closeModal('editPostModal');
+            alert('✅ Updated!');
+        }
+
+        async function deletePost(id) {
+            if (!confirm('Delete this post?')) return;
+            await deletePostFromSheets(id);
+            await loadData();
+        }
+
+        async function editSales(id) {
+            const sale = sales.find(s => s.id == id);
+            if (!sale) return;
+
+            document.getElementById('editSalesId').value = id;
+            document.getElementById('editSalesBrand').value = sale.brand;
+            updateEditSalesOutlet();
+            document.getElementById('editSalesOutlet').value = sale.outlet;
+            document.getElementById('editSalesDate').value = sale.date;
+            document.getElementById('editSalesAmount').value = sale.amount;
+            document.getElementById('editSalesCovers').value = sale.covers || '';
+            document.getElementById('editSalesNotes').value = sale.notes || '';
+
+            document.getElementById('editSalesModal').classList.add('active');
+        }
+
+        async function saveSalesEdit() {
+            const id = document.getElementById('editSalesId').value;
+            const salesData = {
+                id: id,
+                brand: document.getElementById('editSalesBrand').value,
+                outlet: document.getElementById('editSalesOutlet').value,
+                date: document.getElementById('editSalesDate').value,
+                amount: parseFloat(document.getElementById('editSalesAmount').value) || 0,
+                covers: parseInt(document.getElementById('editSalesCovers').value) || 0,
+                notes: document.getElementById('editSalesNotes').value.trim()
+            };
+
+            await updateSalesInSheets(salesData);
+            await loadData();
+            closeModal('editSalesModal');
+            alert('✅ Updated!');
+        }
+
+        async function deleteSales(id) {
+            if (!confirm('Delete this sales record?')) return;
+            await deleteSalesFromSheets(id);
+            await loadData();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        // ============================================
+        // RENDER FUNCTIONS
+        // ============================================
+        
+        function renderAll() {
+            renderSummary();
+            renderDashboard();
+            renderRecentSales();
+            renderRecords();
+            renderAnalytics();
+        }
+
+        function renderSummary() {
+            const totals = { instagram: 0, facebook: 0, xhs: 0, tiktok: 0 };
+            posts.forEach(p => { if (totals[p.platform] !== undefined) totals[p.platform]++; });
+
+            const totalSales = sales.reduce((sum, s) => sum + s.amount, 0);
+
+            document.getElementById('summaryGrid').innerHTML = `
+                <div class="stat-card instagram">
+                    <div class="icon">📸</div>
+                    <div class="num">${totals.instagram}</div>
+                    <div class="txt">Instagram</div>
+                </div>
+                <div class="stat-card facebook">
+                    <div class="icon">👥</div>
+                    <div class="num">${totals.facebook}</div>
+                    <div class="txt">Facebook</div>
+                </div>
+                <div class="stat-card xhs">
+                    <div class="icon">📕</div>
+                    <div class="num">${totals.xhs}</div>
+                    <div class="txt">Xiao Hong Shu</div>
+                </div>
+                <div class="stat-card tiktok">
+                    <div class="icon">🎵</div>
+                    <div class="num">${totals.tiktok}</div>
+                    <div class="txt">TikTok</div>
+                </div>
+                <div class="stat-card sales">
+                    <div class="icon">💰</div>
+                    <div class="num">${sales.length}</div>
+                    <div class="txt">Sales Records</div>
+                </div>
+                <div class="stat-card revenue">
+                    <div class="icon">💵</div>
+                    <div class="num">RM ${(totalSales/1000).toFixed(1)}K</div>
+                    <div class="txt">Total Revenue</div>
+                </div>
+            `;
+
+            const uniqueKols = new Set(posts.map(p => p.kolName.toLowerCase())).size;
+            const totalEng = posts.reduce((s, p) => s + (p.engagement || 0), 0);
+            const avgSales = sales.length > 0 ? totalSales / sales.length : 0;
+
+            document.getElementById('statsRow').innerHTML = `
+                <div class="mini-stat"><div class="val">${posts.length}</div><div class="lbl">Total Posts</div></div>
+                <div class="mini-stat"><div class="val">${uniqueKols}</div><div class="lbl">Unique KOLs</div></div>
+                <div class="mini-stat"><div class="val">${totalEng.toLocaleString()}</div><div class="lbl">Total Engagement</div></div>
+                <div class="mini-stat"><div class="val">RM ${avgSales.toFixed(0)}</div><div class="lbl">Avg Daily Sales</div></div>
+            `;
+
+            renderImpactBox();
+        }
+
+        function renderImpactBox() {
+            if (sales.length < 7) {
+                document.getElementById('impactBox').innerHTML = `
+                    <h4>📈 KOL Impact Analysis</h4>
+                    <p style="color: #888; font-size: 0.85rem;">Need at least 7 days of sales data</p>
+                `;
+                return;
+            }
+
+            const salesByDate = {};
+            sales.forEach(s => { salesByDate[s.date] = (salesByDate[s.date] || 0) + s.amount; });
+
+            const postsByDate = {};
+            posts.forEach(p => { postsByDate[p.date] = (postsByDate[p.date] || 0) + 1; });
+
+            const dates = Object.keys(salesByDate).sort();
+            const daysWithKol = [];
+            const daysWithoutKol = [];
+
+            dates.forEach(date => {
+                const sale = salesByDate[date];
+                if (postsByDate[date] > 0) daysWithKol.push(sale);
+                else daysWithoutKol.push(sale);
+            });
+
+            const avgWithKol = daysWithKol.length > 0 ? daysWithKol.reduce((a,b) => a+b, 0) / daysWithKol.length : 0;
+            const avgWithoutKol = daysWithoutKol.length > 0 ? daysWithoutKol.reduce((a,b) => a+b, 0) / daysWithoutKol.length : 0;
+
+            const impactPct = avgWithoutKol > 0 ? ((avgWithKol - avgWithoutKol) / avgWithoutKol * 100).toFixed(1) : 0;
+            const impactClass = impactPct > 0 ? 'up' : impactPct < 0 ? 'down' : '';
+
+            document.getElementById('impactBox').innerHTML = `
+                <h4>🎯 KOL Impact on Sales</h4>
+                <div class="impact-items">
+                    <div class="impact-item ${impactClass}">
+                        <div class="val">${impactPct > 0 ? '+' : ''}${impactPct}%</div>
+                        <div class="lbl">Sales Impact</div>
+                    </div>
+                    <div class="impact-item">
+                        <div class="val">RM ${avgWithKol.toFixed(0)}</div>
+                        <div class="lbl">Avg (KOL Day)</div>
+                    </div>
+                    <div class="impact-item">
+                        <div class="val">RM ${avgWithoutKol.toFixed(0)}</div>
+                        <div class="lbl">Avg (No KOL)</div>
+                    </div>
+                    <div class="impact-item">
+                        <div class="val">${daysWithKol.length}</div>
+                        <div class="lbl">KOL Days</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderDashboard() {
+            const container = document.getElementById('outletsBox');
+            if (posts.length === 0 && sales.length === 0) {
+                container.innerHTML = '<div class="empty-msg">No data yet. Add your first post or log sales!</div>';
+                return;
+            }
+
+            const brandsToShow = selectedBrand === 'all' ? Object.keys(BRAND_CONFIG) : [selectedBrand];
+            let html = '';
+
+            brandsToShow.forEach(brand => {
+                const brandPosts = posts.filter(p => p.brand === brand);
+                const brandSales = sales.filter(s => s.brand === brand);
+                if (brandPosts.length === 0 && brandSales.length === 0) return;
+
+                const outletsToShow = selectedOutlet === 'all' 
+                    ? BRAND_CONFIG[brand] 
+                    : BRAND_CONFIG[brand].filter(o => o === selectedOutlet);
+
+                let outletsHTML = '';
+                outletsToShow.forEach(outlet => {
+                    const outletPosts = brandPosts.filter(p => p.outlet === outlet);
+                    const outletSales = brandSales.filter(s => s.outlet === outlet);
+                    if (outletPosts.length === 0 && outletSales.length === 0) return;
+
+                    const counts = {
+                        instagram: outletPosts.filter(p => p.platform === 'instagram').length,
+                        facebook: outletPosts.filter(p => p.platform === 'facebook').length,
+                        xhs: outletPosts.filter(p => p.platform === 'xhs').length,
+                        tiktok: outletPosts.filter(p => p.platform === 'tiktok').length
+                    };
+
+                    const totalSales = outletSales.reduce((sum, s) => sum + s.amount, 0);
+                    const avgSales = outletSales.length > 0 ? totalSales / outletSales.length : 0;
+
+                    const latestKols = outletPosts
+                        .sort((a,b) => new Date(b.date) - new Date(a.date))
+                        .slice(0, 2)
+                        .map(p => p.kolName);
+
+                    outletsHTML += `
+                        <div style="background: rgba(255,255,255,0.05); border-radius: 12px; padding: 15px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.08);">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                <div style="font-weight: 600; color: #feca57;">${outlet}</div>
+                                <div style="display: flex; gap: 12px; font-size: 0.8rem;">
+                                    <span style="color: #00b894;">💰 RM ${(totalSales/1000).toFixed(1)}K</span>
+                                    <span style="color: #888;">${outletPosts.length} posts</span>
+                                </div>
+                            </div>
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
+                                <span>📸 ${counts.instagram}</span>
+                                <span>👥 ${counts.facebook}</span>
+                                <span>📕 ${counts.xhs}</span>
+                                <span>🎵 ${counts.tiktok}</span>
+                            </div>
+                            ${latestKols.length > 0 ? `<div style="font-size: 0.75rem; color: #666;">Recent: ${latestKols.join(', ')}</div>` : ''}
+                            ${outletSales.length > 0 ? `<div style="font-size: 0.7rem; color: #666; margin-top: 5px;">Avg: RM ${avgSales.toFixed(0)}/day</div>` : ''}
+                        </div>
+                    `;
+                });
+
+                if (outletsHTML) {
+                    html += `
+                        <div style="margin-bottom: 20px;">
+                            <h3 style="font-size: 1.2rem; margin-bottom: 12px; color: #feca57;">${brand}</h3>
+                            ${outletsHTML}
+                        </div>
+                    `;
+                }
+            });
+
+            container.innerHTML = html || '<div class="empty-msg">No data for this selection.</div>';
+        }
+
+        function renderRecentSales() {
+            const container = document.getElementById('recentSalesBox');
+            const recent = [...sales].sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0, 8);
+
+            if (recent.length === 0) {
+                container.innerHTML = '<div class="empty-msg">No sales logged yet.</div>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="table-box">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Brand</th>
+                                <th>Outlet</th>
+                                <th>Sales (RM)</th>
+                                <th>Covers</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${recent.map(s => `
+                                <tr>
+                                    <td>${new Date(s.date).toLocaleDateString()}</td>
+                                    <td>${s.brand}</td>
+                                    <td>${s.outlet}</td>
+                                    <td style="color: #00b894; font-weight: bold;">RM ${s.amount.toLocaleString()}</td>
+                                    <td>${s.covers || '-'}</td>
+                                    <td>
+                                        <button class="btn-icon" onclick="editSales(${s.id})">✏️</button>
+                                        <button class="btn-icon" onclick="deleteSales(${s.id})">🗑️</button>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function renderRecords() {
+            const container = document.getElementById('recordsBox');
+            let allRecords = [
+                ...posts.map(p => ({ ...p, recordType: 'post' })),
+                ...sales.map(s => ({ ...s, recordType: 'sales' }))
+            ];
+
+            const filterType = document.getElementById('filterType')?.value;
+            const search = document.getElementById('searchKol')?.value?.toLowerCase();
+            const filterFrom = document.getElementById('filterFrom')?.value;
+            const filterTo = document.getElementById('filterTo')?.value;
+
+            if (filterType === 'post') allRecords = allRecords.filter(r => r.recordType === 'post');
+            if (filterType === 'sales') allRecords = allRecords.filter(r => r.recordType === 'sales');
+            if (search) allRecords = allRecords.filter(r => r.kolName?.toLowerCase().includes(search));
+            if (filterFrom) allRecords = allRecords.filter(r => r.date >= filterFrom);
+            if (filterTo) allRecords = allRecords.filter(r => r.date <= filterTo);
+
+            allRecords.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            if (allRecords.length === 0) {
+                container.innerHTML = '<div class="empty-msg">No records found.</div>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="table-box">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Date</th>
+                                <th>Brand</th>
+                                <th>Outlet</th>
+                                <th>Details</th>
+                                <th>Amount</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${allRecords.map(r => `
+                                <tr>
+                                    <td>${r.recordType === 'sales' ? '💰' : '📱'}</td>
+                                    <td>${new Date(r.date).toLocaleDateString()}</td>
+                                    <td>${r.brand}</td>
+                                    <td>${r.outlet}</td>
+                                    <td>
+                                        ${r.recordType === 'sales' 
+                                            ? `Covers: ${r.covers || '-'}` 
+                                            : `<strong>${r.kolName}</strong> <span class="tag ${r.platform}">${r.platform}</span>`
+                                        }
+                                    </td>
+                                    <td style="color: ${r.recordType === 'sales' ? '#00b894' : '#feca57'}; font-weight: bold;">
+                                        ${r.recordType === 'sales' 
+                                            ? `RM ${r.amount.toLocaleString()}` 
+                                            : `${r.engagement || 0} eng.`
+                                        }
+                                    </td>
+                                    <td>
+                                        <button class="btn-icon" onclick="${r.recordType === 'sales' ? `editSales(${r.id})` : `editPost(${r.id})`}">✏️</button>
+                                        <button class="btn-icon" onclick="${r.recordType === 'sales' ? `deleteSales(${r.id})` : `deletePost(${r.id})`}">🗑️</button>
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function filterRecords() {
+            renderRecords();
+        }
+
+        function renderAnalytics() {
+            const last7 = posts.filter(p => (new Date() - new Date(p.date)) / (1000*60*60*24) <= 7).length;
+            const last30 = posts.filter(p => (new Date() - new Date(p.date)) / (1000*60*60*24) <= 30).length;
+            const avgEng = posts.length > 0 ? Math.round(posts.reduce((s, p) => s + (p.engagement || 0), 0) / posts.length) : 0;
+            const totalSales = sales.reduce((sum, s) => sum + s.amount, 0);
+
+            document.getElementById('analyticsStats').innerHTML = `
+                <div class="mini-stat"><div class="val">${last7}</div><div class="lbl">Posts (7 days)</div></div>
+                <div class="mini-stat"><div class="val">${last30}</div><div class="lbl">Posts (30 days)</div></div>
+                <div class="mini-stat"><div class="val">${avgEng.toLocaleString()}</div><div class="lbl">Avg Engagement</div></div>
+                <div class="mini-stat"><div class="val">RM ${(totalSales/1000).toFixed(1)}K</div><div class="lbl">Total Sales</div></div>
+            `;
+        }
+
+        function renderCharts() {
+            const last30Days = [];
+            const today = new Date();
+            for (let i = 29; i >= 0; i--) {
+                const d = new Date(today);
+                d.setDate(d.getDate() - i);
+                last30Days.push(d.toISOString().split('T')[0]);
+            }
+
+            const postsByDay = {};
+            const salesByDay = {};
+            last30Days.forEach(d => { postsByDay[d] = 0; salesByDay[d] = 0; });
+
+            posts.forEach(p => { if (postsByDay[p.date] !== undefined) postsByDay[p.date]++; });
+            sales.forEach(s => { if (salesByDay[s.date] !== undefined) salesByDay[s.date] += s.amount; });
+
+            // Correlation Chart
+            if (charts.correlation) charts.correlation.destroy();
+            charts.correlation = new Chart(document.getElementById('correlationChart'), {
+                type: 'bar',
+                data: {
+                    labels: last30Days.slice(-14),
+                    datasets: [
+                        {
+                            type: 'bar',
+                            label: 'KOL Posts',
+                            data: last30Days.slice(-14).map(d => postsByDay[d]),
+                            backgroundColor: 'rgba(102, 126, 234, 0.6)',
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'line',
+                            label: 'Sales (RM)',
+                            data: last30Days.slice(-14).map(d => salesByDay[d]),
+                            borderColor: '#00b894',
+                            backgroundColor: 'rgba(0, 184, 148, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { labels: { color: '#fff' } } },
+                    scales: {
+                        y: { type: 'linear', position: 'left', ticks: { color: '#666' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                        y1: { type: 'linear', position: 'right', ticks: { color: '#00b894' }, grid: { display: false } },
+                        x: { ticks: { color: '#666', maxRotation: 45 }, grid: { display: false } }
+                    }
+                }
+            });
+
+            // Platform Chart
+            const platformData = {
+                instagram: posts.filter(p => p.platform === 'instagram').length,
+                facebook: posts.filter(p => p.platform === 'facebook').length,
+                xhs: posts.filter(p => p.platform === 'xhs').length,
+                tiktok: posts.filter(p => p.platform === 'tiktok').length
+            };
+
+            if (charts.platform) charts.platform.destroy();
+            charts.platform = new Chart(document.getElementById('platformChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Instagram', 'Facebook', 'XHS', 'TikTok'],
+                    datasets: [{
+                        data: [platformData.instagram, platformData.facebook, platformData.xhs, platformData.tiktok],
+                        backgroundColor: ['#E1306C', '#4267B2', '#FF2442', '#69C9D0']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { position: 'bottom', labels: { color: '#fff' } } }
+                }
+            });
+
+            // Sales Trend
+            if (charts.salesTrend) charts.salesTrend.destroy();
+            charts.salesTrend = new Chart(document.getElementById('salesTrendChart'), {
+                type: 'line',
+                data: {
+                    labels: last30Days.slice(-14),
+                    datasets: [{
+                        label: 'Daily Sales',
+                        data: last30Days.slice(-14).map(d => salesByDay[d]),
+                        borderColor: '#00b894',
+                        backgroundColor: 'rgba(0, 184, 148, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { ticks: { color: '#666' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                        x: { ticks: { color: '#666', maxRotation: 45 }, grid: { display: false } }
+                    }
+                }
+            });
+
+            // Brand Chart
+            const brandData = {};
+            Object.keys(BRAND_CONFIG).forEach(b => { brandData[b] = posts.filter(p => p.brand === b).length; });
+
+            if (charts.brand) charts.brand.destroy();
+            charts.brand = new Chart(document.getElementById('brandChart'), {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(brandData),
+                    datasets: [{
+                        label: 'Posts',
+                        data: Object.values(brandData),
+                        backgroundColor: ['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { ticks: { color: '#666' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                        x: { ticks: { color: '#666' }, grid: { display: false } }
+                    }
+                }
+            });
+
+            // Top KOLs
+            const kolCounts = {};
+            posts.forEach(p => {
+                const key = p.kolName.toLowerCase();
+                kolCounts[key] = kolCounts[key] || { name: p.kolName, count: 0, engagement: 0 };
+                kolCounts[key].count++;
+                kolCounts[key].engagement += p.engagement || 0;
+            });
+
+            const topKols = Object.values(kolCounts).sort((a, b) => b.count - a.count).slice(0, 8);
+            document.getElementById('topKolList').innerHTML = topKols.length > 0
+                ? topKols.map((k, i) => `
+                    <li>
+                        <span><strong>${i + 1}.</strong> ${k.name}</span>
+                        <span>${k.count} posts <small style="color:#666">(${k.engagement.toLocaleString()} eng.)</small></span>
+                    </li>
+                `).join('')
+                : '<li style="color:#666">No data</li>';
+
+            // Top Outlets
+            const outletStats = {};
+            Object.keys(BRAND_CONFIG).forEach(brand => {
+                BRAND_CONFIG[brand].forEach(outlet => {
+                    const outletPosts = posts.filter(p => p.brand === brand && p.outlet === outlet);
+                    const outletSales = sales.filter(s => s.brand === brand && s.outlet === outlet);
+                    const totalSales = outletSales.reduce((sum, s) => sum + s.amount, 0);
+                    
+                    outletStats[`${brand} - ${outlet}`] = {
+                        posts: outletPosts.length,
+                        sales: totalSales
+                    };
+                });
+            });
+
+            const topOutlets = Object.entries(outletStats)
+                .filter(([_, stats]) => stats.posts > 0 || stats.sales > 0)
+                .sort((a, b) => b[1].sales - a[1].sales)
+                .slice(0, 8);
+
+            document.getElementById('topOutletsList').innerHTML = topOutlets.length > 0
+                ? topOutlets.map(([name, stats], i) => `
+                    <li>
+                        <span><strong>${i + 1}.</strong> ${name}</span>
+                        <span>${stats.posts} posts | RM ${(stats.sales/1000).toFixed(1)}K</span>
+                    </li>
+                `).join('')
+                : '<li style="color:#666">No data</li>';
+        }
+
+        // ============================================
+        // EXPORT
+        // ============================================
+        
+        function exportData() {
+            let csv = 'Type,Date,Brand,Outlet,Name/Details,Platform,Engagement,Sales (RM),Covers,Notes\n';
+
+            posts.forEach(p => {
+                csv += `Post,${p.date},"${p.brand}","${p.outlet}","${p.kolName}",${p.platform},${p.engagement || 0},,-,${p.notes || ''}\n`;
+            });
+
+            sales.forEach(s => {
+                csv += `Sales,${s.date},"${s.brand}","${s.outlet}",-,,-,${s.amount},${s.covers || 0},${s.notes || ''}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `kol_dashboard_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Start
+        init();
+    </script>
+</body>
+</html>
